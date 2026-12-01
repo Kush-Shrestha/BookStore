@@ -1,27 +1,30 @@
 import { Link, useParams } from 'react-router-dom';
-import { USERS } from '../data/users.js';
+import { useUser } from '../hooks/useUsers.js';
+import { Card } from '../components/ui/Card.jsx';
 
 export default function UserDetail() {
   const { id } = useParams();
-  const user = USERS.find((u) => String(u.id) === id);
+  const { data: user, isPending, isError, error } = useUser(id);
 
-  if (!user) {
+  if (isPending) return <p role="status" className="text-muted">Loading user…</p>;
+
+  if (isError) {
     return (
-      <section>
-        <h1>User not found</h1>
-        <p>There is no user with id {id}.</p>
-        <Link to="/users">Back to users</Link>
-      </section>
+      <p role="alert" className="text-red-600">
+        Could not load user {id}: {error.message}
+      </p>
     );
   }
 
   return (
-    <section>
-      <h1>{user.name}</h1>
-      <p>Email: {user.email}</p>
-      <p>City: {user.city}</p>
-      <p>Role: {user.role}</p>
-      <Link to="/users">Back to users</Link>
+    <section className="flex flex-col gap-4">
+      <h1 className="text-3xl font-bold">{user.name}</h1>
+      <Card className="flex flex-col gap-1">
+        <p>Email: {user.email}</p>
+        <p>City: {user.address.city}</p>
+        <p>Company: {user.company.name}</p>
+      </Card>
+      <Link to="/users" className="text-primary hover:underline">Back to users</Link>
     </section>
   );
 }
