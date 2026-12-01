@@ -23,8 +23,7 @@ export default function Login() {
       <form onSubmit={handleSubmit}>
         <label>
           Email
-          <input
-            type="email"
+          <input type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
