@@ -19,14 +19,24 @@ export default function Login() {
 
   return (
     <section>
-      <h1>Login</h1>
-      <p className="muted">This is a stub: any email works. A real backend arrives in Unit 2.</p>
+      <h1 className="mb-4 text-2xl font-semibold">Login</h1>
       <form onSubmit={handleSubmit}>
         <label>
           Email
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          <input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            className="mt-1 block w-full max-w-sm rounded-card border border-line bg-surface px-3 py-2 text-fg placeholder:text-muted focus-visible:outline-2 focus-visible:outline-primary"
+          />
         </label>
-        <button type="submit">Log in</button>
+        <button
+          type="submit"
+          className="mt-4 rounded-card bg-primary px-4 py-2 font-medium text-primary-contrast transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        >
+          Log in
+        </button>
       </form>
     </section>
   );
