@@ -15,13 +15,13 @@
 | Metric | Value |
 |---|---|
 | JS files | 13 |
-| Total JS | about 324 kB (sum of the list below) |
+| Total JS | about 324 kB (sum of the chunk list below) |
 | Total gzip (JS) | about 108 kB |
 | Largest chunk | react-vendor-*.js (249.14 kB, gzip 79.06 kB) |
-| First load (entry + shared) | index, react-vendor, query, runtime |
+| First load (entry + shared) | index, react-vendor, query, rolldown-runtime |
 | CSS | 13.78 kB (gzip 3.69 kB) |
 
-The total went up slightly because each chunk carries its own runtime and module overhead. The first page now downloads only the shared code, and each page arrives when it is opened. That is the goal of splitting.
+The total went up slightly because each chunk carries its own runtime and module overhead. The first page downloads only the shared code, and each page arrives when it is opened. That is the goal of splitting.
 
 ## Chunk map
 
@@ -41,15 +41,17 @@ The total went up slightly because each chunk carries its own runtime and module
 
 ## Top 3 offenders (from the treemap)
 
-| Module | Size | Action | Reason |
+The treemap (`dist/stats.html`) reports rendered module sizes before minification. Those numbers are larger than the shipped chunk sizes above, so they are used only to rank modules, not for the totals.
+
+| Module | Size in stats.html | Action | Reason |
 |---|---|---|---|
-| react-dom-client.production.js | largest block in react-vendor | Accept | Needed on every page; cached long-term |
-| TanStack Query (query chunk) | 43.53 kB | Accept | Every data page uses it |
-| react-router (chunk-YDNE64FV) | inside react-vendor | Accept | Routing is needed on every page; revisit only if routing changes |
+| react-dom-client.production.js | 517.13 KB rendered (96.77 KB gzip), 69.49% of treemap | Accept | Needed on every page; cached long-term |
+| TanStack Query (query chunk) | 43.53 kB shipped | Accept | Every data page uses it |
+| react-router (chunk-YDNE64FV.mjs) | inside react-vendor | Accept | Routing is needed on every page |
 
 ## Treemap
 
-Screenshot taken from `dist/stats.html`: the root view, with `react-vendor` and `query` as the largest chunks.
+Screenshot taken from `dist/stats.html`, root view, with `react-vendor` and `query` as the largest chunks.
 
 ## Webpack mapping (explanation only, not a working setup)
 
@@ -63,7 +65,7 @@ module.exports = {
 };
 ```
 
-Webpack would split the same way: `entry` is the starting file, `output` names the files with a content hash, and `splitChunks` pulls shared libraries into their own chunks. Vite's `manualChunks` expresses the vendor split directly.
+`entry` is the starting file, `output` names the files with a content hash, and `splitChunks` pulls shared libraries into their own chunks. Vite's `manualChunks` expresses the vendor split directly.
 
 ## Cache note
 
