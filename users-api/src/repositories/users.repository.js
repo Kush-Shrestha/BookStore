@@ -9,9 +9,9 @@ export class UsersRepository {
   async create(data) {
     const r = toUserRow(data);
     const { rows } = await this.pool.query(
-      `INSERT INTO users (first_name, last_name, email, phone, date_of_birth, address, role, password_hash, github_id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
-      [r.first_name, r.last_name, r.email, r.phone, r.date_of_birth, r.address, r.role, r.password_hash, r.github_id],
+      `INSERT INTO users (first_name, last_name, email, phone, date_of_birth, address, role, password_hash, github_id, avatar)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
+      [r.first_name, r.last_name, r.email, r.phone, r.date_of_birth, r.address, r.role, r.password_hash, r.github_id, r.avatar],
     );
     return fromUserRow(rows[0]);
   }
@@ -42,9 +42,9 @@ export class UsersRepository {
     const n = toUserRow({ ...current, ...changes, id });
     const { rows } = await this.pool.query(
       `UPDATE users SET first_name=$2, last_name=$3, email=$4, phone=$5, date_of_birth=$6,
-         address=$7, role=$8, password_hash=$9, github_id=$10, updated_at=now()
+         address=$7, role=$8, password_hash=$9, github_id=$10, avatar=$11, updated_at=now()
        WHERE id=$1 RETURNING *`,
-      [id, n.first_name, n.last_name, n.email, n.phone, n.date_of_birth, n.address, n.role, n.password_hash, n.github_id],
+      [id, n.first_name, n.last_name, n.email, n.phone, n.date_of_birth, n.address, n.role, n.password_hash, n.github_id, n.avatar],
     );
     return fromUserRow(rows[0]);
   }

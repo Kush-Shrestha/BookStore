@@ -14,7 +14,7 @@ export async function migrate(pool) {
     );
   `);
 
-  const files = ['001_create_users.sql'];
+  const files = ['001_create_users.sql', '002_add_avatar.sql'];
 
   for (const file of files) {
     const { rows } = await pool.query('SELECT 1 FROM schema_migrations WHERE id = $1', [file]);

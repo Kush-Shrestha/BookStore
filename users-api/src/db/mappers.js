@@ -13,6 +13,7 @@ export function toUserRow(user) {
     role: user.role,
     password_hash: user.passwordHash ?? null,
     github_id: user.githubId ?? null,
+    avatar: user.avatar ? JSON.stringify(user.avatar) : null,
   };
 }
 
@@ -29,6 +30,7 @@ export function fromUserRow(row) {
     role: row.role,
     passwordHash: row.password_hash,
     githubId: row.github_id,
+    avatar: row.avatar ?? null, // JSONB comes back as an object
     createdAt: row.created_at.toISOString(),
     updatedAt: row.updated_at.toISOString(),
   };
