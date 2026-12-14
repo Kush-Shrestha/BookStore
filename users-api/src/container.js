@@ -5,6 +5,7 @@ import { UsersController } from './controllers/users.controller.js';
 import { createAuthenticate } from './middleware/authenticate.js';
 import { apiRateLimit, authRateLimit, corsPolicy, securityHeaders, verifyOrigin } from './middleware/security.js';
 import { createImageUpload } from './middleware/upload.js';
+import { createPool } from './db/pool.js';
 import { RefreshTokensRepository } from './repositories/refresh-tokens.repository.js';
 import { UsersRepository } from './repositories/users.repository.js';
 import { AuthService } from './services/auth.service.js';
@@ -16,15 +17,17 @@ import { UsersService } from './services/users.service.js';
 import { LocalDiskStorage } from './storage/local-disk.storage.js';
 import { S3Storage } from './storage/s3.storage.js';
 
-// Pick the storage implementation from config. Both have the same methods (put/get/delete/...).
 function createStorage(uploads) {
   if (uploads.driver === 's3') return new S3Storage(config.s3);
   return new LocalDiskStorage({ dir: uploads.localDir, publicBaseUrl: uploads.publicBaseUrl });
 }
 
-// Composition root. `overrides` lets tests swap pieces (fake hasher, fake GitHub fetch, ...).
+// Composition root. `overrides` lets tests swap pieces.
 export function createContainer(overrides = {}) {
-  const usersRepository = overrides.usersRepository ?? new UsersRepository();
+  // 3.1: one shared pool. Tests pass their own pool; production uses DATABASE_URL.
+  const pool = overrides.pool ?? createPool();
+  const usersRepository = overrides.usersRepository ?? new UsersRepository(pool);
+  // Refresh tokens stay in memory until Assignment 3.2 moves them to Redis.
   const refreshTokensRepository = overrides.refreshTokensRepository ?? new RefreshTokensRepository();
 
   const usersService =
@@ -41,6 +44,7 @@ export function createContainer(overrides = {}) {
   const security = { ...config.security, ...overrides.security };
 
   return {
+    pool,
     usersRepository,
     refreshTokensRepository,
     usersService,
@@ -55,7 +59,6 @@ export function createContainer(overrides = {}) {
     avatarService,
     avatarController: new AvatarController(avatarService),
     avatarUpload: createImageUpload({ fieldName: 'avatar', maxBytes: uploads.maxBytes }),
-    // ---- 2.5 security middleware (created here so tests can use tiny limits) ----
     security,
     securityHeaders: securityHeaders(),
     corsPolicy: corsPolicy(security.corsOrigins),
