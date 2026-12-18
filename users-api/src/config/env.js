@@ -72,6 +72,7 @@ export const config = Object.freeze({
     // ---- 3.1: PostgreSQL ----
   database: {
     url: process.env.DATABASE_URL,
+    redisUrl: process.env.REDIS_URL ?? 'redis://127.0.0.1:6379',
   },
 
   /*
