@@ -3,6 +3,7 @@ import { createApp } from '../src/app.js';
 import { createContainer } from '../src/container.js';
 import { createPool } from '../src/db/pool.js';
 import { migrate } from '../src/db/migrate.js';
+import { MemoryRedis } from './fakes/memory-redis.js';
 
 // Fast fake password hashing so tests don't spend ~50 ms per scrypt call.
 export const fakeHash = async (plain) => `fake:${plain}`;
@@ -22,6 +23,7 @@ export async function buildTestApp(overrides = {}) {
   await testPool.query('TRUNCATE users CASCADE');
   const container = createContainer({
     pool: testPool,
+    redis: new MemoryRedis(),
     hashPassword: fakeHash,
     verifyPassword: fakeVerify,
     ...overrides,

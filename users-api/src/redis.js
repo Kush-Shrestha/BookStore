@@ -6,6 +6,7 @@ export function createRedis(url = config.redisUrl) {
   const client = new Redis(url, {
     maxRetriesPerRequest: 3,
     enableReadyCheck: true,
+    lazyConnect: false,
   });
 
   // Log command errors instead of crashing the process.

@@ -19,6 +19,10 @@ function ttlSeconds(expiresAt) {
 export class RefreshTokensRepository {
   constructor(redis) {
     this.redis = redis;
+    this.memoryRows = redis ? null : new Map();
+    this.memoryById = redis ? null : new Map();
+    this.memoryFamily = redis ? null : new Map();
+    this.memoryUser = redis ? null : new Map();
   }
 
   async create(data) {
@@ -34,6 +38,17 @@ export class RefreshTokensRepository {
       createdAt: now,
       updatedAt: now,
     };
+    if (!this.redis) {
+      this.memoryRows.set(row.tokenHash, row);
+      this.memoryById.set(row.id, row.tokenHash);
+      const family = this.memoryFamily.get(row.familyId) ?? new Set();
+      family.add(row.tokenHash);
+      this.memoryFamily.set(row.familyId, family);
+      const user = this.memoryUser.get(row.userId) ?? new Set();
+      user.add(row.tokenHash);
+      this.memoryUser.set(row.userId, user);
+      return row;
+    }
     const ttl = ttlSeconds(row.expiresAt);
     const pipe = this.redis.pipeline();
     pipe.set(tokenKey(row.tokenHash), JSON.stringify(row), 'EX', ttl);
@@ -42,16 +57,28 @@ export class RefreshTokensRepository {
     pipe.expire(familyKey(row.familyId), ttl);
     pipe.sadd(userKey(row.userId), row.tokenHash);
     pipe.expire(userKey(row.userId), ttl);
-    await pipe.exec();
+    const results = await pipe.exec();
+    const failed = results?.find(([error]) => error)?.[0];
+    if (failed) throw failed;
     return row;
   }
 
   async findByHash(tokenHash) {
+    if (!this.redis) return this.memoryRows.get(tokenHash) ?? null;
     const raw = await this.redis.get(tokenKey(tokenHash));
     return raw ? JSON.parse(raw) : null;
   }
 
   async update(id, changes) {
+    if (!this.redis) {
+      const tokenHash = this.memoryById.get(id);
+      if (!tokenHash) return null;
+      const current = this.memoryRows.get(tokenHash);
+      if (!current) return null;
+      const row = { ...current, ...changes, updatedAt: new Date().toISOString() };
+      this.memoryRows.set(tokenHash, row);
+      return row;
+    }
     const tokenHash = await this.redis.get(idKey(id));
     if (!tokenHash) return null;
     const current = await this.findByHash(tokenHash);
@@ -67,6 +94,14 @@ export class RefreshTokensRepository {
   async revokeWhere(hashes) {
     const now = new Date().toISOString();
     for (const tokenHash of hashes) {
+      if (!this.redis) {
+        const row = this.memoryRows.get(tokenHash);
+        if (row && !row.revokedAt) {
+          row.revokedAt = now;
+          row.updatedAt = now;
+        }
+        continue;
+      }
       const row = await this.findByHash(tokenHash);
       if (!row || row.revokedAt) continue;
       const ttl = await this.redis.ttl(tokenKey(tokenHash));
@@ -79,10 +114,32 @@ export class RefreshTokensRepository {
   }
 
   async revokeFamily(familyId) {
+    if (!this.redis) {
+      await this.revokeWhere([...(this.memoryFamily.get(familyId) ?? [])]);
+      return;
+    }
     await this.revokeWhere(await this.redis.smembers(familyKey(familyId)));
   }
 
   async revokeAllForUser(userId) {
+    if (!this.redis) {
+      await this.revokeWhere([...(this.memoryUser.get(userId) ?? [])]);
+      return;
+    }
     await this.revokeWhere(await this.redis.smembers(userKey(userId)));
+  }
+
+  async findAll() {
+    if (!this.redis) return [...this.memoryRows.values()];
+    return [];
+  }
+
+  async findById(id) {
+    if (!this.redis) {
+      const tokenHash = this.memoryById.get(id);
+      return tokenHash ? this.memoryRows.get(tokenHash) ?? null : null;
+    }
+    const tokenHash = await this.redis.get(idKey(id));
+    return tokenHash ? this.findByHash(tokenHash) : null;
   }
 }

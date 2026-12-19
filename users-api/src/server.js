@@ -17,6 +17,7 @@ async function shutdown(signal) {
   console.log(`${signal} received - shutting down`);
   server.close();
   await container.pool.end();
+  await container.redis?.quit();
   process.exit(0);
 }
 process.on('SIGINT', () => shutdown('SIGINT'));
