@@ -2,6 +2,7 @@ import jwt from 'jsonwebtoken';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { RefreshTokensRepository } from '../../src/repositories/refresh-tokens.repository.js';
 import { TokenService } from '../../src/services/token.service.js';
+import { MemoryRedis } from '../fakes/memory-redis.js';
 
 const OPTIONS = {
   jwtSecret: 'unit-test-secret-unit-test-secret-1234',
@@ -24,14 +25,34 @@ describe('TokenService', () => {
   describe('access tokens (JWT)', () => {
     it('round-trips id and role', () => {
       const token = tokens.signAccessToken(user);
-      expect(tokens.verifyAccessToken(token)).toEqual({ id: 'user-1', role: 'customer' });
+      expect(tokens.verifyAccessToken(token)).toMatchObject({ id: 'user-1', role: 'customer' });
+      expect(tokens.verifyAccessToken(token).jti).toEqual(expect.any(String));
+      expect(tokens.verifyAccessToken(token).exp).toEqual(expect.any(Number));
     });
 
-    it('contains sub, role, iss, aud, exp - and nothing secret', () => {
+    it('contains sub, role, iss, aud, exp and jti - and nothing secret', () => {
       const payload = jwt.decode(tokens.signAccessToken(user)); // decode WITHOUT verifying: anyone can do this!
-      expect(payload).toMatchObject({ sub: 'user-1', role: 'customer', iss: 'users-api', aud: 'users-api' });
+      expect(payload).toMatchObject({
+        sub: 'user-1',
+        role: 'customer',
+        iss: 'users-api',
+        aud: 'users-api',
+        jti: expect.any(String),
+      });
       expect(payload.exp - payload.iat).toBe(900);
-      expect(Object.keys(payload).sort()).toEqual(['aud', 'exp', 'iat', 'iss', 'role', 'sub']);
+      expect(Object.keys(payload).sort()).toEqual(['aud', 'exp', 'iat', 'iss', 'jti', 'role', 'sub']);
+    });
+
+    it('denylists a valid access token until its expiry', async () => {
+      const redis = new MemoryRedis();
+      const withRedis = new TokenService(repo, redis, OPTIONS);
+      const token = withRedis.signAccessToken(user);
+      const { jti } = withRedis.verifyAccessToken(token);
+
+      expect(await withRedis.isAccessTokenDenied(jti)).toBe(false);
+      await withRedis.denylistAccessToken(token);
+      expect(await withRedis.isAccessTokenDenied(jti)).toBe(true);
+      expect(await redis.ttl(`access:deny:${jti}`)).toBeGreaterThan(0);
     });
 
     it('rejects a token signed with a different secret', () => {

@@ -8,6 +8,7 @@ import { createImageUpload } from './middleware/upload.js';
 import { createPool } from './db/pool.js';
 import { RefreshTokensRepository } from './repositories/refresh-tokens.repository.js';
 import { UsersRepository } from './repositories/users.repository.js';
+import { createRedis } from './redis.js';
 import { AuthService } from './services/auth.service.js';
 import { AvatarService } from './services/avatar.service.js';
 import { GithubOAuthClient } from './services/github-oauth.client.js';
@@ -26,14 +27,15 @@ function createStorage(uploads) {
 export function createContainer(overrides = {}) {
   // 3.1: one shared pool. Tests pass their own pool; production uses DATABASE_URL.
   const pool = overrides.pool ?? createPool();
+  const redis =
+    overrides.redis === undefined ? (config.isTest ? null : createRedis()) : overrides.redis;
   const usersRepository = overrides.usersRepository ?? new UsersRepository(pool);
-  // Refresh tokens stay in memory until Assignment 3.2 moves them to Redis.
-  const refreshTokensRepository = overrides.refreshTokensRepository ?? new RefreshTokensRepository();
+  const refreshTokensRepository = overrides.refreshTokensRepository ?? new RefreshTokensRepository(redis);
 
   const usersService =
     overrides.usersService ??
     new UsersService(usersRepository, { hash: overrides.hashPassword, verify: overrides.verifyPassword });
-  const tokenService = new TokenService(refreshTokensRepository, { ...config.auth, ...overrides.auth });
+  const tokenService = new TokenService(refreshTokensRepository, redis, { ...config.auth, ...overrides.auth });
   const authService = new AuthService(usersService, tokenService);
   const githubClient = new GithubOAuthClient({ ...config.github, ...overrides.github }, { fetch: overrides.fetch });
 
@@ -45,6 +47,7 @@ export function createContainer(overrides = {}) {
 
   return {
     pool,
+    redis,
     usersRepository,
     refreshTokensRepository,
     usersService,
